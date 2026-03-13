@@ -1,0 +1,356 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using static RPGBattleEngine.Player;
+
+namespace RPGBattleEngine
+{
+    internal class Program
+    {
+        static void Main(string[] args)
+        {
+            Weapon sword = new Weapon("Steel Sword", 5, 3, 10); // name, attackBonus, durability, damage
+            Player Hero = new Player("Hero", 100, 20, 5); // Create a player with name "Hero", 100 health, 20 attack power, and 5 defense power 
+            Hero.EquipWeapon(sword); // Give the hero the sword!
+            Enemy Goblin = new Enemy("Goblin", 50, 10, 2, 20); // Create an enemy with name "Goblin", 50 health, 10 attack power, 2 defense power, and 20 experience reward 
+            Console.WriteLine(Hero.GetStats()); // Display the player's stats 
+            Console.WriteLine(Goblin.GetStats()); // Display the enemy's stats 
+                                                  // TEST A BATTLE ROUND MANUALLY
+            Console.WriteLine("\n=== TEST BATTLE ===");
+            Hero.Attack(Goblin); // Hero attacks with sword
+
+            Console.WriteLine("\n" + Hero.GetStats());
+            Console.WriteLine(Goblin.GetStats());
+            Battle battle = new Battle(Hero, Goblin);
+            battle.RunBattle();
+
+
+
+        }
+    }
+    public abstract class Entity   // abstract for player and enemy  
+    {
+        //Add protected fields for name , health , max health , attack power , defense power . protected means that these fields can be accessed by the player and enemy classes that will inherit from the entity class but not by other classes that are not related to the entity class. this is to make sure that the player and enemy classes can access these fields but other classes that are not related to the entity class cannot access these fields to prevent any unwanted changes to these fields from other classes that are not related to the entity class.
+        protected string name;
+        protected int health;
+        protected int maxHealth;
+        protected int attackPower;
+        protected int defensePower;
+
+
+        //  Create a constructor that takes name and health 
+        public Entity(string name, int health, int attackPower, int defensePower)
+        {
+            this.name = name;
+            this.health = health;
+            this.maxHealth = health;   // max health and current health are the same at the start of the game to make sure that the player and enemy start with full health
+            this.attackPower = attackPower;
+            this.defensePower = defensePower;
+        }
+        public int GetHealth()
+        {
+            return health;
+        }
+
+        public int GetMaxHealth()
+        {
+            return maxHealth;
+        }
+
+
+        public string getName()          // Public method to get the entity's name (encapsulation)
+
+        {
+            return name;
+        }
+        // Public method to check if the entity is alive
+        public bool isAlive()
+        {
+            return health > 0;
+        }
+        // Virtual method - can be OVERRIDDEN by child classes to provide specific behavior
+        public virtual void TakeDamage(int damage)
+        {
+            int damageTaken = damage - defensePower; // damage - defensePower; because the defense power reduces the damage taken by the entity.
+            if (damageTaken < 0)  // if the damage taken is less than 0, it means that the defense power is greater than the attack power, so the entity will not take any damage.
+            {
+                damageTaken = 0;
+            }
+            health -= damageTaken;   // this -= is a shorthand for health = health - damageTaken;
+            if (health < 0)  // if the health is less than 0, it means that the entity has died, so we set the health to 0 to prevent any negative health values. 
+            {
+                health = 0;
+            }
+            Console.WriteLine($" {name} takes {damageTaken} , health now is {health} / {maxHealth}"); // this line is a feedback to the player 
+        }
+        // Virtual method for attacking
+        public virtual void Attack(Entity target)
+        {
+            Console.WriteLine($"{name} attacks {target.getName()} with {attackPower} attack power!"); // this line is a feedback to the player 
+            target.TakeDamage(attackPower); // this line calls the TakeDamage method of the target entity and passes the attack power as an argument to calculate the damage taken by the target entity.
+        }
+        // A method to display stats - we'll override this in child classes for better output
+        public virtual string GetStats()
+        {
+            return $"{name}: HP: {health}/{maxHealth} | ATK: {attackPower} | DEF: {defensePower}";
+        }
+    }
+    // Weapon class - represents a weapon that entities can use
+    // This demonstrates AGGREGATION (has-a relationship)
+    public class Weapon
+    {
+        private string name;
+        private int attackBonus;
+        private int durability; // How many uses before it breaks                        
+        private int damage;
+        public Weapon(string name, int attackbonus, int durability, int damage)
+        {
+            this.name = name;
+            this.attackBonus = attackbonus;
+            this.durability = durability;
+            this.damage = damage;
+        }
+        // Property for attack bonus
+        public int AttackBonus
+        {
+            get { return attackBonus; }
+        }
+
+        // Check if weapon is broken
+        public bool IsBroken
+        {
+            get { return durability <= 0; }
+        }
+        // Use the weapon (reduces durability)
+        public void Use()
+        {
+            if (!IsBroken)  // Check if the weapon is not broken before using it
+            {
+                durability--;
+                if (durability <= 0)
+                {
+                    Console.WriteLine($"⚡ The {name} shatters from overuse!");
+                }
+            }
+        }
+        public int Damage
+        {
+            get { return damage; }
+        }
+        // Get weapon info
+        public string GetWeaponInfo()
+        {
+            return $"{name} (ATK Bonus: {attackBonus}, Durability: {durability}, Damage: {damage})";
+        }
+    }
+    // Player is a "kind of" Entity -> Inheritance ("is-a" relationship)
+    public class Player : Entity
+    {
+        private int experience; // Player-specific field for experience points 
+        private int level;      // Player-specific field for level             
+        private Weapon equippedWeapon; // This is our "Composition" (Hero HAS a weapon)
+
+        // Constructor: Uses 'base' to call the parent (Entity) constructor
+        public Player(string name, int health, int attackPower, int defensePower) : base(name, health, attackPower, defensePower) // 
+        {
+            this.experience = 0; // Start with 0 experience points 
+            this.level = 1;      // Start at level 1  
+            this.equippedWeapon = null; // Start with no weapon
+        }
+        // NEW: Method to give the player a weapon
+        public void EquipWeapon(Weapon newWeapon) // This method allows the player to equip a new weapon,
+                                                  // which will enhance their attack power based on the weapon's attack bonus.
+                                                  // The method takes a Weapon object as a parameter and assigns it to the player's equippedWeapon field.
+        {
+            equippedWeapon = newWeapon;
+            Console.WriteLine($"{name} equipped a {newWeapon.AttackBonus} bonus weapon!");
+        }
+        // Overriding TakeDamage to add the "Sting" message
+
+        public override void Attack(Entity target) // Overriding the Attack method to include weapon damage and durability check
+        {
+            int finalDamage = this.attackPower; // Start with base strength
+
+            if (equippedWeapon != null && !equippedWeapon.IsBroken) // Check if the player has a weapon equipped and if it's not broken
+            {
+                // Add weapon damage + bonus
+                finalDamage += (equippedWeapon.Damage + equippedWeapon.AttackBonus); // The weapon's damage and attack bonus are added to the player's base attack power to calculate the final damage dealt to the target.
+                                                                                     // This means that the player's attacks will be stronger when they have a weapon equipped, and the specific damage output will depend on the attributes of the weapon they are using.
+                Console.WriteLine($"{name} swings their weapon at {target.getName()}!");
+                equippedWeapon.Use(); // Lower the durability
+            }
+            else
+            {
+                Console.WriteLine($"{name} attacks {target.getName()} with bare fists!");
+            }
+
+            target.TakeDamage(finalDamage);
+        }
+
+        // Player-specific method
+        public void Gainexperience(int amount)
+        {
+            experience += amount;
+            Console.WriteLine($"{name} gains {amount} experience points! Total EXP: {experience}");
+            CheckLevelUp(); // Check if the player has enough experience to level up after gaining experience points. 
+        }
+        private void CheckLevelUp()
+        {
+            // Define how much EXP is needed (e.g., Level * 100)
+            int nextLevelExp = level * 100; // level * 100 means that the player needs 100 experience points to reach level 2, 200 experience points to reach level 3, and so on. This creates a simple progression system where each level requires more experience than the previous one.
+
+            if (experience >= nextLevelExp)
+            {
+                level++;
+                experience -= nextLevelExp; // Reset extra exp or carry it over ( in this case, we carry it over to the next level, so if the player has more experience than needed for the next level, the extra experience will be added to the experience points needed for the next level. For example, if the player has 150 experience points and needs 100 experience points to reach level 2, the player will level up to level 2 and have 50 experience points left over that will be added to the experience points needed for level 3, which is 200 experience points. So the player will need a total of 250 experience points to reach level 3.)
+
+                // Improve stats on level up (Encapsulation in action!)
+                maxHealth += 20;
+                health = maxHealth; // Heal to full
+                attackPower += 5;
+                defensePower += 2;
+
+                Console.WriteLine($"\n⭐ LEVEL UP! {name} reached Level {level}!");
+                Console.WriteLine($"Stats Increased: HP: {maxHealth}, ATK: {attackPower}, DEF: {defensePower}\n");
+
+                // Recursive call in case they gained enough EXP to level up twice
+                CheckLevelUp();
+            }
+        }
+        public override void TakeDamage(int damage)
+        {
+            // Add your unique flavor text first
+            Console.WriteLine($"Ouch! Our hero {name} feels a sting!");
+
+            // Call the original logic from Entity to handle the math and health reduction
+            base.TakeDamage(damage);
+        }
+
+
+        // Override the GetStats method to show player-specific info
+        public override string GetStats()
+        {
+            // We can still use the base class's logic if we want by calling base.GetStats()
+            return base.GetStats() + $" | LVL: {level} | EXP: {experience}";  //  base.GetStats mean we added the player-specific info to the stats string that we get from the base class (Entity) GetStats method.
+
+        }
+    }
+
+    // Enemy is also a "kind of" Entity -> Inheritance ("is-a" relationship)
+    public class Enemy : Entity
+    {
+        // Enemies might have a reward value (like experience points)
+        private int experienceReward;
+        // Constructor: Uses 'base' to call the parent (Entity) constructor 
+        public Enemy(string name, int health, int attackPower, int defensePower, int experienceReward) : base(name, health, attackPower, defensePower)
+        {
+            this.experienceReward = experienceReward;
+        }
+        // Property to get the reward (encapsulation)
+        public int ExperienceReward
+        {
+            get { return experienceReward; }  // This allows other classes to read the experience reward but not modify it directly. 
+        }
+        // Enemies might have a different way of displaying their stats
+        public override string GetStats()
+        {
+            return base.GetStats() + $" | REWARD: {experienceReward} EXP";
+        }
+    }
+    // Battle class - demonstrates DEPENDENCY (uses relationship)
+    // This class "uses" Player and Enemy objects to conduct a battle 
+
+    public class Battle
+    {
+        private Player player;
+        private Enemy enemy;
+        private bool isPlayerTurn;
+        // Constructor - takes Player and Enemy as parameters (DEPENDENCY)
+        public Battle(Player player, Enemy enemy)
+        {
+            this.player = player;
+            this.enemy = enemy;
+            this.isPlayerTurn = true; // Player goes first 
+            Console.WriteLine("\n⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️");
+            Console.WriteLine("           BATTLE STARTED!          ");
+            Console.WriteLine($"    {player.getName()} vs {enemy.getName()}    ");
+            Console.WriteLine("⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️⚔️\n");
+        }
+        public bool IsPlayerTurn()
+        {
+
+            Console.WriteLine($"\n--- {(isPlayerTurn ? "PLAYER" : "ENEMY")} TURN ---");
+
+            if (isPlayerTurn)
+            {
+                // Player attacks enemy
+                player.Attack(enemy);
+
+                // Check if enemy died
+                if (!enemy.isAlive())
+                {
+                    Console.WriteLine($"\n🏆🏆🏆 VICTORY! {enemy.getName()} has been defeated! 🏆🏆🏆");
+                    Console.WriteLine($"{enemy.getName()} drops {enemy.ExperienceReward} experience points!");
+                    player.Gainexperience(enemy.ExperienceReward);
+                    return true; // Battle is over
+                }
+            }
+            else
+            {
+                // Enemy attacks player
+                enemy.Attack(player);
+
+                // Check if player died
+                if (!player.isAlive())
+                {
+                    Console.WriteLine($"\n💀💀💀 GAME OVER! {player.getName()} has been defeated... 💀💀💀");
+                    return true; // Battle is over
+                }
+            }
+
+            // Switch turns for next round
+            isPlayerTurn = !isPlayerTurn;
+
+            // Show quick health status after each turn
+            Console.WriteLine($"\n[Status] {player.getName()}: {player.GetHealth()}/{player.GetMaxHealth()} HP | {enemy.getName()}: {enemy.GetHealth()}/{enemy.GetMaxHealth()} HP");
+
+            return false; // Battle continues
+        }
+
+        // Run the battle until someone wins - HERE'S YOUR WHILE LOOP!
+        public void RunBattle()
+        {
+            bool battleOver = false;
+            int roundCount = 1;
+
+            // THE WHILE LOOP - keeps going as long as battle isn't over
+            while (!battleOver)
+            {
+                Console.WriteLine($"\n══════════ ROUND {roundCount} ══════════");
+                battleOver = IsPlayerTurn(); 
+
+                roundCount++;
+            }
+
+            Console.WriteLine("\n══════════ BATTLE ENDED ══════════");
+            Console.WriteLine("Final Stats:");
+            Console.WriteLine(player.GetStats());
+        } 
+    }
+} 
+
+/* ✅ Abstract classes (Entity)
+
+✅ Inheritance (Player/Enemy)
+
+✅ Method overriding
+
+✅ Aggregation (Player HAS-A Weapon)
+
+✅ Dependency (Battle USES Player/Enemy)
+
+✅ While loops for game logic
+
+*/
